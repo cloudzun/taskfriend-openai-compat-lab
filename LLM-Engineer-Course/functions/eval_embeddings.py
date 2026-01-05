@@ -6,8 +6,13 @@ from ragas import evaluate
 from ragas.metrics import answer_correctness, context_recall, context_precision, faithfulness
 from llama_index.core import VectorStoreIndex, StorageContext
 from llama_index.embeddings.dashscope import DashScopeEmbedding
-from langchain_community.embeddings import DashScopeEmbeddings
 from ragas.embeddings import LangchainEmbeddingsWrapper
+from langchain_openai import OpenAIEmbeddings
+try:
+    # Prefer LlamaIndex's Langchain embedding bridge if available
+    from llama_index.embeddings.langchain import LangchainEmbedding as LI_LangchainEmbedding
+except Exception:  # pragma: no cover
+    LI_LangchainEmbedding = None
 
 def evaluate_embedding_models(persist_path, embedding_models, question, ground_truth, llm, ragas_llm):
     """
@@ -37,12 +42,25 @@ def evaluate_embedding_models(persist_path, embedding_models, question, ground_t
         print(f"🧪 Evaluating with: {clean_model}")
         
         try:
-            # Embedding model for retrieval
-            embed_model = DashScopeEmbedding(
-                model_name=clean_model,
-                api_key=os.getenv("DASHSCOPE_API_KEY"),
-                encoding_format="float"
-            )
+            # Decide retrieval embedding provider
+            embed_api_key = os.getenv("OAI_COMPAT_EMBED_API_KEY", "").strip()
+            embed_base_url = os.getenv("OAI_COMPAT_EMBED_BASE_URL", "").strip()
+
+            if embed_api_key and embed_base_url and LI_LangchainEmbedding is not None:
+                # Use OpenAI-compatible embeddings via LangChain wrapped for LlamaIndex
+                lc_embed = OpenAIEmbeddings(
+                    model=clean_model,
+                    api_key=embed_api_key,
+                    base_url=embed_base_url,
+                )
+                embed_model = LI_LangchainEmbedding(lc_embed)
+            else:
+                # Fallback to DashScope Embedding (backward compatible)
+                embed_model = DashScopeEmbedding(
+                    model_name=clean_model,
+                    api_key=os.getenv("DASHSCOPE_API_KEY"),
+                    encoding_format="float"
+                )
             
             # Rebuild index
             index = VectorStoreIndex(nodes, embed_model=embed_model)
@@ -73,13 +91,27 @@ def evaluate_embedding_models(persist_path, embedding_models, question, ground_t
                 "ground_truth": [ground_truth]
             })
 
-            # Ragas-compatible DashScope embeddings
-            ragas_embeddings = LangchainEmbeddingsWrapper(
-                DashScopeEmbeddings(
-                    model=clean_model,
-                    dashscope_api_key=os.getenv("DASHSCOPE_API_KEY")
+            # Build Ragas-compatible embeddings
+            ragas_embed_api_key = os.getenv("OAI_COMPAT_EMBED_API_KEY", "").strip()
+            ragas_embed_base_url = os.getenv("OAI_COMPAT_EMBED_BASE_URL", "").strip()
+
+            if ragas_embed_api_key and ragas_embed_base_url:
+                ragas_embeddings = LangchainEmbeddingsWrapper(
+                    OpenAIEmbeddings(
+                        model=clean_model,
+                        api_key=ragas_embed_api_key,
+                        base_url=ragas_embed_base_url,
+                    )
                 )
-            )
+            else:
+                # Backward compatible path using DashScope
+                from langchain_community.embeddings import DashScopeEmbeddings as LC_DashScopeEmbeddings
+                ragas_embeddings = LangchainEmbeddingsWrapper(
+                    LC_DashScopeEmbeddings(
+                        model=clean_model,
+                        dashscope_api_key=os.getenv("DASHSCOPE_API_KEY")
+                    )
+                )
 
             # Evaluate
             results = evaluate(

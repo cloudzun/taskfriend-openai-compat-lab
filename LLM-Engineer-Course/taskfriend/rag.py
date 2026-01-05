@@ -6,11 +6,14 @@ from llama_index.core import (
     StorageContext,
     load_index_from_storage
 )
-from llama_index.embeddings.dashscope import DashScopeEmbedding
 from llama_index.llms.openai_like import OpenAILike
 import os
 import logging
-import dashscope
+from langchain_openai import OpenAIEmbeddings
+try:
+    from llama_index.embeddings.langchain import LangchainEmbedding as LI_LangchainEmbedding
+except Exception:  # pragma: no cover
+    LI_LangchainEmbedding = None
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -20,26 +23,44 @@ logger = logging.getLogger(__name__)
 from .rag_config import (
     MODEL_EMBEDDING_NAME, MODEL_LLM_NAME,
     PERSIST_PATH, DOCUMENT_PATH, DASHSCOPE_API_BASE,
-    LOGGING_LEVEL, DASHSCOPE_BASE_HTTP
+    LOGGING_LEVEL
 )
+from . import config as cfg
+from .oai_compat import get_chat_model_name
 
-# Set global DashScope API URL (domestic or international based on config)
-dashscope.base_http_api_url = DASHSCOPE_BASE_HTTP
 
 def get_llm():
     """Get configured LLM instance"""
-    from .config import DASHSCOPE_API_KEY
+    # Prefer OpenAI-compatible chat settings if provided; fallback to DashScope config
+    api_base = os.getenv("OAI_COMPAT_CHAT_BASE_URL", cfg.OAI_COMPAT_CHAT_BASE_URL or DASHSCOPE_API_BASE)
+    api_key = os.getenv("OAI_COMPAT_CHAT_API_KEY", os.getenv("DASHSCOPE_API_KEY", ""))
+    model = os.getenv("OAI_COMPAT_CHAT_MODEL", get_chat_model_name(MODEL_LLM_NAME))
 
     return OpenAILike(
-        model=MODEL_LLM_NAME,
-        api_base=DASHSCOPE_API_BASE,
-        api_key=DASHSCOPE_API_KEY,
+        model=model,
+        api_base=api_base,
+        api_key=api_key,
         is_chat_model=True
     )
 
 def get_embedding_model():
     """Get configured embedding model"""
-    return DashScopeEmbedding(model_name=MODEL_EMBEDDING_NAME)
+    # Prefer OpenAI-compatible embeddings if configured
+    embed_api_key = os.getenv("OAI_COMPAT_EMBED_API_KEY", "").strip()
+    embed_base_url = os.getenv("OAI_COMPAT_EMBED_BASE_URL", "").strip()
+    embed_model = os.getenv("OAI_COMPAT_EMBED_MODEL", MODEL_EMBEDDING_NAME).strip()
+
+    if embed_api_key and embed_base_url and LI_LangchainEmbedding is not None:
+        lc_embed = OpenAIEmbeddings(
+            model=embed_model,
+            api_key=embed_api_key,
+            base_url=embed_base_url,
+        )
+        return LI_LangchainEmbedding(lc_embed)
+    
+    raise RuntimeError(
+        "Embeddings not configured. Set OAI_COMPAT_EMBED_* env vars and ensure 'llama-index-embeddings-langchain==0.1.2' is installed."
+    )
 
 def load_documents(document_path: str = DOCUMENT_PATH):
     """Load documents from specified path"""

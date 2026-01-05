@@ -1,22 +1,17 @@
 # ./functions/llm_utils.py
 
 import time
-import os
-from openai import OpenAI
-
-# Initialize client
-client = OpenAI(
-    api_key=os.getenv("DASHSCOPE_API_KEY"),
-    base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
-)
+from taskfriend.oai_compat import get_chat_client, get_chat_model_name
 
 def get_qwen_stream_response(query, system_prompt="", temperature=0.5, top_p=0.9):
-    print("📡 Calling LLM (Qwen)... ", flush=True)
+    print("📡 Calling LLM (OpenAI-compatible)... ", flush=True)
     start = time.time()
 
     try:
+        client = get_chat_client()
+        model_name = get_chat_model_name("qwen-plus")
         response = client.chat.completions.create(
-            model="qwen-plus",
+            model=model_name,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": query}

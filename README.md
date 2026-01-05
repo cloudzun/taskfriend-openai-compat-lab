@@ -2,7 +2,7 @@
 
 ## 概览
 
-TaskFriend 是一套围绕检索增强生成（RAG）和大语言模型（LLM）工作流的实践型学习环境。项目结合了可执行的 Jupyter Notebook、可复用的 Python 模块、可视化工具和精心整理的数据集，对应 “LLM Engineer Course”（原 “LMP-C01 LLM Engineer (Professional)”）课程，主角 TaskFriend 专注于任务管理与效率提升场景，并支持替换式 LLM 后端与文档知识库。
+TaskFriend 是一套围绕检索增强生成（RAG）和大语言模型（LLM）工作流的实践型学习环境。项目结合了可执行的 Jupyter Notebook、可复用的 Python 模块、可视化工具和精心整理的数据集，对应 “LLM Engineer Course”（原 “LMP-C01 LLM Engineer (Professional)”）课程，主角 TaskFriend 专注于任务管理与效率提升场景，并支持替换式 LLM 后端与文档知识库。当前默认走 OpenAI 兼容接口：聊天用 DeepSeek，嵌入用硅基流动（SiliconFlow）。
 
 ## 仓库结构
 
@@ -10,7 +10,7 @@ TaskFriend 是一套围绕检索增强生成（RAG）和大语言模型（LLM）
 - `LLM-Engineer-Course/functions/`：配套 Notebook 的辅助函数，提供绘图、HTML 表格、嵌入可视化、打分和流式 LLM 客户端等能力。
 - `LLM-Engineer-Course/docs/taskfriend/`：TaskFriend 使用的 Markdown 知识库，构成 RAG 的原始语料。
 - `LLM-Engineer-Course/resources/`：训练集、基准题库、示例脚本等数据资产。
-- `LLM-Engineer-Course/config/`：DashScope API Key 加载脚本。
+- `LLM-Engineer-Course/config/`：环境变量加载脚本（支持 OpenAI 兼容 DeepSeek/SiliconFlow）。
 - `LLM-Engineer-Course/*.ipynb`：12 篇课程 Notebook，串联整套实验路径。
 - `requirements.txt`：项目依赖列表。
 - `version-20251016.txt`：课程内容的版本标识。
@@ -18,7 +18,7 @@ TaskFriend 是一套围绕检索增强生成（RAG）和大语言模型（LLM）
 ## 运行前置条件
 
 - Python 3.10 及以上版本。
-- DashScope 账号与 API Key，用于调用 Qwen 模型与嵌入服务（OpenAI 兼容接口）。
+- OpenAI 兼容接口所需的 Key：默认聊天使用 DeepSeek（`OAI_COMPAT_CHAT_*`），嵌入使用硅基流动（`OAI_COMPAT_EMBED_*`）。
 - 推荐：Jupyter 或 VS Code（安装 Python 与 Jupyter 插件）以运行 Notebook。
 
 ## 环境搭建步骤
@@ -39,6 +39,14 @@ TaskFriend 是一套围绕检索增强生成（RAG）和大语言模型（LLM）
    pip install -r requirements.txt
    ```
 
+   若在国内网络环境安装缓慢，可临时使用镜像（以清华源为例），避免长久写入全局配置：
+
+   ```powershell
+   # 仅本次命令生效
+   pip install --upgrade pip -i https://pypi.tuna.tsinghua.edu.cn/simple
+   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+   ```
+
 3. 进入课程目录以确保本地包可解析：
 
    ```powershell
@@ -51,22 +59,80 @@ TaskFriend 是一套围绕检索增强生成（RAG）和大语言模型（LLM）
    python -c "import swift, ragas, torch"
    ```
 
-5. 配置 DashScope API Key（首次或需要轮换时执行）：
+5. 配置 OpenAI 兼容 Key（首次或需要轮换时执行）：
 
    ```powershell
    python config\load_key.py
    ```
 
-   脚本会写入 `Key.json` 并导出 `DASHSCOPE_API_KEY` 环境变量。
+   脚本会写入 `Key.json` 并导出 `OAI_COMPAT_*` 环境变量（DeepSeek/SiliconFlow）。
 
-### DashScope Base URL 提醒
+### OpenAI 兼容提供方配置（DeepSeek & 硅基流动）
 
-- 国内版 DashScope 账号默认使用 `https://dashscope.aliyuncs.com/compatible-mode/v1`，项目在 `functions/llm_utils.py` 已按此配置。
-- 国际版 DashScope 账号需要切换到 `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`，请在同一文件中调整 `OpenAI(..., base_url=...)` 的取值后再运行，否则会出现鉴权失败或连接错误。
+为实现“通用 OpenAI 兼容”的最小改动切换，本项目支持通过 `Key.json` 或环境变量注入以下通用键：
+
+**Key.json 支持的键（存在即加载，不提交密钥）**
+- Chat：
+   - `OAI_COMPAT_CHAT_BASE_URL`（示例：`https://api.deepseek.com/v1`）
+   - `OAI_COMPAT_CHAT_API_KEY`
+   - `OAI_COMPAT_CHAT_MODEL`（示例：`deepseek-chat` 或 `deepseek-reasoner`）
+- Embeddings：
+   - `OAI_COMPAT_EMBED_BASE_URL`（示例：`https://api.siliconflow.cn/v1`）
+   - `OAI_COMPAT_EMBED_API_KEY`
+   - `OAI_COMPAT_EMBED_MODEL`（示例：`BAAI/bge-m3`）
+- 通用：
+   - `OAI_COMPAT_STREAMING`（`true|false`）
+   - `OAI_COMPAT_TIMEOUT`（秒）、`OAI_COMPAT_MAX_RETRIES`
+
+运行 `python config\load_key.py` 会自动读取并设置以上环境变量。Notebook 的第 1–2 格可加入：
+
+```python
+from config.load_key import load_key
+load_key(confirmation=False)
+# 下面继续原实验流程，无需修改调用代码
+```
+
+如不使用 Key.json，也可在 PowerShell 中设置环境变量（占位示例，不要提交密钥）：
+
+```powershell
+# Chat via DeepSeek
+setx OAI_COMPAT_CHAT_BASE_URL https://api.deepseek.com/v1
+setx OAI_COMPAT_CHAT_API_KEY <YOUR_DEEPSEEK_KEY>
+setx OAI_COMPAT_CHAT_MODEL deepseek-chat
+
+# Embeddings via SiliconFlow
+setx OAI_COMPAT_EMBED_BASE_URL https://api.siliconflow.cn/v1
+setx OAI_COMPAT_EMBED_API_KEY <YOUR_SILICONFLOW_KEY>
+setx OAI_COMPAT_EMBED_MODEL BAAI/bge-m3
+
+# Optional
+setx OAI_COMPAT_STREAMING true
+setx OAI_COMPAT_TIMEOUT 60
+setx OAI_COMPAT_MAX_RETRIES 3
+```
+
+### Base URL 提醒
+
+- 默认聊天走 DeepSeek `https://api.deepseek.com/v1`；嵌入走硅基流动 `https://api.siliconflow.cn/v1`。
+- 如需切换其他 OpenAI 兼容网关（私有/区域端点），仅需调整对应 `OAI_COMPAT_*` 环境变量；未设置时会回退到历史 DashScope 配置。
+
+## 最小冒烟测试
+
+在根目录激活虚拟环境并安装依赖后，执行：
+
+```powershell
+Set-Location "LLM-Engineer-Course"
+python examples\smoke_test.py
+```
+
+该脚本将验证：
+- Chat（非流式与流式各一条）是否正常返回（OpenAI 兼容 DeepSeek）。
+- RAG 查询是否能生成答案（使用默认知识库与相似度 Top-K=2）。
+- Embeddings 相似度是否可计算（OpenAI 兼容 SiliconFlow；不再提供 DashScope 回退）。
 
 ## 构建与读取 TaskFriend RAG 索引
 
-TaskFriend 依赖 LlamaIndex + DashScope Embedding。默认从 `docs/taskfriend` 读取文档，并将索引持久化在 `knowledge_base/taskfriend`（首次使用时自动创建）。
+TaskFriend 依赖 LlamaIndex + OpenAI 兼容嵌入（默认 SiliconFlow）。默认从 `docs/taskfriend` 读取文档，并将索引持久化在 `knowledge_base/taskfriend`（首次使用时自动创建）。
 
 ```python
 # 在 "LLM-Engineer-Course" 目录中执行
@@ -82,7 +148,7 @@ query_engine = rag.query_engine(index)
 
 ## 启动聊天界面
 
-聊天循环支持直接调用 LLM 或通过 RAG 包装。`functions/llm_utils.py` 已封装 DashScope 的 Qwen 流式接口，可直接套用。
+聊天循环支持直接调用 LLM 或通过 RAG 包装。`functions/llm_utils.py` 已封装 OpenAI 兼容流式接口（默认 DeepSeek），可直接套用。
 
 ```python
 from taskfriend import chat, rag
@@ -109,7 +175,7 @@ chat.chat_interface(
 
 ## RAG 质量评估
 
-`taskfriend/evaluation.py` 提供 `Evaluator` 类，集成 Ragas 与 DashScope LLM/Embedding，可对单轮问答或多模型对比打分。
+`taskfriend/evaluation.py` 提供 `Evaluator` 类，集成 Ragas 与 OpenAI 兼容 LLM/Embedding，可对单轮问答或多模型对比打分。
 
 ```python
 from taskfriend.evaluation import Evaluator
@@ -131,7 +197,7 @@ print(scorecard)
 
 ## 课程 Notebook 实验路线图
 
-12 篇 Notebook 构成由浅入深的学习旅程，相互衔接如下：
+12 篇 Notebook 构成由浅入深的学习旅程，相互衔接如下（01–07 已全部适配至 OpenAI 兼容 DeepSeek/SiliconFlow，原有报错与缺失功能已修复）：
 
 1. **00 Setting Up the Environment**：完成本地/云端环境配置、依赖安装与 DashScope Key 管理，为后续实验打下基础。
 2. **01 The LLM Architecture**：回顾 LLM 基础原理、推理流程与部署形态，明确工具链为何物。
@@ -154,12 +220,14 @@ print(scorecard)
 - `metric_barchart.py`、`grader_plot.py`、`rag_eval_table.py`：评估指标可视化与对比图表。
 - `html_table.py`：在 Notebook 中快速输出美观的 HTML 表格。
 - `token_table.py`、`safe_token_str.py`：估算提示词 token 消耗、规避序列拼接错误。
-- `clean_json.py`、`eval_embeddings.py`、`llm_utils.py`：清洗 LLM JSON 输出、批量对比嵌入模型、封装 DashScope 流式客户端。
+### DashScope Base URL 提醒（仅聊天旧路径参考）
 
 ## 数据资产
 
 - `docs/taskfriend`：TaskFriend 助手的核心知识源。
-- `resources/training_dataset_*.jsonl`：用于实验的问答/指令式样本。
+- 若继续使用 DashScope/Qwen 进行聊天，可参考其兼容端点：国内 `https://dashscope.aliyuncs.com/compatible-mode/v1`，国际 `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`。
+- 当设置了 `OAI_COMPAT_CHAT_BASE_URL` 等通用变量时，聊天/评估将统一走 OpenAI 兼容路径（例如 DeepSeek）。
+- 嵌入（Embeddings）路径已统一至 OpenAI 兼容提供方（SiliconFlow），不再提供 DashScope 回退。
 - `resources/benchmark_exam.jsonl`：基准测试、考试或自动打分的题库。
 - `resources/post.lua`：课程中用于拓展的 Lua 示例脚本。
 
@@ -170,3 +238,60 @@ print(scorecard)
 - 每次更新 `docs/taskfriend` 后请执行 `rag.reindex()` 刷新向量库。
 - DashScope 在高并发时可能返回 429 限速，可在自动化评估时加上重试逻辑。
 - 与 Notebook 配套的核心依赖（LlamaIndex、LangChain、Ragas 等）迭代频繁，建议保持 `requirements.txt` 指定的版本以避免 API 变更。
+
+## 更多资料
+
+- `docs/refactor/OpenAI-Compat-Quickstart.md`
+- `docs/refactor/ProviderSwitch-Notes.md`
+- `docs/refactor/Smoke-Test-Results.md`
+- `docs/refactor/Progress-Update-2025-12-18.md`
+
+## 切换到 OpenAI 兼容提供方（DeepSeek + SiliconFlow）
+
+为统一 Chat 与 Embeddings 的配置，项目遵循通用 `OAI_COMPAT_*` 环境变量约定。Notebook 的“全局设置”单元格（第 5 格）示例如下（不再保留 DashScope Embeddings 回退）：
+
+```python
+# Set global settings (OpenAI-compatible only)
+import os
+import time
+import logging
+from pathlib import Path
+
+from llama_index.core import Settings, VectorStoreIndex, SimpleDirectoryReader
+from llama_index.llms.openai_like import OpenAILike
+from llama_index.embeddings.langchain import LangchainEmbedding
+from langchain_openai import OpenAIEmbeddings
+
+logging.getLogger().setLevel(logging.ERROR)
+
+# Configure LLM via OpenAI-compatible provider (e.g., DeepSeek)
+Settings.llm = OpenAILike(
+   model=os.getenv("OAI_COMPAT_CHAT_MODEL", "deepseek-chat"),
+   api_base=os.getenv("OAI_COMPAT_CHAT_BASE_URL"),
+   api_key=os.getenv("OAI_COMPAT_CHAT_API_KEY"),
+   is_chat_model=True,
+)
+
+# Configure Embeddings via OpenAI-compatible provider (e.g., SiliconFlow)
+embed_base = os.getenv("OAI_COMPAT_EMBED_BASE_URL")
+embed_key = os.getenv("OAI_COMPAT_EMBED_API_KEY")
+embed_model_name = os.getenv("OAI_COMPAT_EMBED_MODEL")
+
+if not (embed_base and embed_key and embed_model_name):
+   raise ValueError(
+      "Missing OAI_COMPAT_EMBED_* env vars. Please set EMBED_BASE_URL, EMBED_API_KEY, EMBED_MODEL."
+   )
+
+Settings.embed_model = LangchainEmbedding(
+   OpenAIEmbeddings(
+      model=embed_model_name,
+      api_key=embed_key,
+      base_url=embed_base,
+   )
+)
+
+print("✅ Global parameters set! Chat: OpenAI-compatible; Embeddings: OpenAI-compatible")
+```
+
+- 依赖：确保安装 `llama-index` 与 `langchain-openai`（已在 `requirements.txt` 中列出）。
+- 快速上手与完整示例请参见 [docs/refactor/OpenAI-Compat-Quickstart.md](docs/refactor/OpenAI-Compat-Quickstart.md)。
