@@ -100,6 +100,17 @@ TaskFriend 是一套围绕检索增强生成（RAG）和大语言模型（LLM）
    ```
 
    脚本会写入 `Key.json` 并导出 `OAI_COMPAT_*` 环境变量（DeepSeek/SiliconFlow）。
+   如需快速开始，可将模板复制为个人密钥文件后再填入 Key（请勿提交到仓库）：
+
+   PowerShell（Windows）：
+   ```powershell
+   Copy-Item Key.json.temp Key.json
+   ```
+
+   Linux/macOS（bash/zsh）：
+   ```bash
+   cp Key.json.temp Key.json
+   ```
 
 ### OpenAI 兼容提供方配置（DeepSeek & 硅基流动）
 

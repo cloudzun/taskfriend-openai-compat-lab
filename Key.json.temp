@@ -1,0 +1,12 @@
+{
+  "OAI_COMPAT_CHAT_BASE_URL": "https://api.deepseek.com/v1",
+  "OAI_COMPAT_CHAT_API_KEY": "",
+  "OAI_COMPAT_CHAT_MODEL": "deepseek-chat",
+  "OAI_COMPAT_EMBED_BASE_URL": "https://api.siliconflow.cn/v1",
+  "OAI_COMPAT_EMBED_API_KEY": "",
+  "OAI_COMPAT_EMBED_MODEL": "BAAI/bge-m3",
+  "OAI_COMPAT_STREAMING": "true",
+  "OAI_COMPAT_TIMEOUT": "60",
+  "OAI_COMPAT_MAX_RETRIES": "3",
+  "DASHSCOPE_API_KEY": ""
+}
