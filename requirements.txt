@@ -1,6 +1,7 @@
 accelerate==1.10.0
 dashscope==1.24.2
-openai==2.13.0
+# llama-index-llms-openai<0.2 requires openai<2.0; langchain-openai>=1.109
+openai==1.109.1
 transformers==4.45.2
 pandas==2.3.2
 tiktoken==0.7.0
@@ -32,15 +33,14 @@ langgraph-sdk==0.3.1
 langgraph-checkpoint==3.0.1
 langgraph-prebuilt==1.0.5
 langsmith==0.5.0
-ragas==0.4.1
-datasets==4.4.1
+# Align ragas with datasets<3.0 (ms-swift constraint)
+ragas==0.2.6
+# ms-swift 2.4.2 requires datasets<3.0; align with trl>=0.12 requirement
+datasets==2.21.0
 PyMuPDF==1.26.4
 pymupdf4llm==0.0.27
 tabulate==0.9.0
 tzlocal==5.3.1
 
-# Training / fine-tuning
-torch==2.9.1
-peft==0.12.0
-trl==0.12.2
-transformers-stream-generator==0.0.5
+# CPU-only torch to satisfy deps without pulling CUDA (install with --extra-index-url https://download.pytorch.org/whl/cpu)
+torch==2.9.1+cpu

@@ -25,6 +25,7 @@ TaskFriend 是一套围绕检索增强生成（RAG）和大语言模型（LLM）
 
 1. 创建虚拟环境（建议使用 Python 3.12，以满足 `ms-swift` 对 `numpy<2` 的依赖）：
 
+   PowerShell（Windows）：
    ```powershell
    py -3.12 -m venv taskfriend
    # 若提示 “running scripts is disabled”，请先执行：
@@ -32,37 +33,70 @@ TaskFriend 是一套围绕检索增强生成（RAG）和大语言模型（LLM）
    & .\taskfriend\Scripts\Activate.ps1
    ```
 
-2. 在仓库根目录安装依赖（先升级 pip，再安装 requirements）：
-
-   ```powershell
-   python -m pip install --upgrade pip
-   pip install -r requirements.txt
+   Linux/macOS（bash/zsh）：
+   ```bash
+   python3 -m venv taskfriend
+   source taskfriend/bin/activate
    ```
 
-   若在国内网络环境安装缓慢，可临时使用镜像（以清华源为例），避免长久写入全局配置：
+2. 在仓库根目录安装依赖（先升级 pip，再安装 requirements）。`torch==2.9.1+cpu` 需要从官方 CPU 源获取，建议统一加上 `--extra-index-url https://download.pytorch.org/whl/cpu` 以避免意外挂载 CUDA 轮子：
 
+   PowerShell（Windows）：
+   ```powershell
+   python -m pip install --upgrade pip
+   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+   ```
+
+   Linux/macOS（bash/zsh）：
+   ```bash
+   python3 -m pip install --upgrade pip
+   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+   ```
+
+   若在国内网络环境安装缓慢，可临时使用镜像（以清华源为例），同样加上 CPU 源（不会写入全局配置）：
+
+   PowerShell（Windows）：
    ```powershell
    # 仅本次命令生效
    pip install --upgrade pip -i https://pypi.tuna.tsinghua.edu.cn/simple
-   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --extra-index-url https://download.pytorch.org/whl/cpu
+   ```
+
+   Linux/macOS（bash/zsh）：
+   ```bash
+   # 仅本次命令生效
+   pip install --upgrade pip -i https://pypi.tuna.tsinghua.edu.cn/simple
+   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --extra-index-url https://download.pytorch.org/whl/cpu
    ```
 
 3. 进入课程目录以确保本地包可解析：
 
+   PowerShell（Windows）：
    ```powershell
    Set-Location "LLM-Engineer-Course"
+   ```
+
+   Linux/macOS（bash/zsh）：
+   ```bash
+   cd LLM-Engineer-Course
    ```
 
 4. 验证关键依赖（`ms-swift` 安装后导入名为 `swift` 的模块）：
 
    ```powershell
-   python -c "import swift, ragas, torch"
+   python -c "import swift, ragas, torch, langchain_openai, llama_index"
    ```
 
 5. 配置 OpenAI 兼容 Key（首次或需要轮换时执行）：
 
+   PowerShell（Windows）：
    ```powershell
    python config\load_key.py
+   ```
+
+   Linux/macOS（bash/zsh）：
+   ```bash
+   python config/load_key.py
    ```
 
    脚本会写入 `Key.json` 并导出 `OAI_COMPAT_*` 环境变量（DeepSeek/SiliconFlow）。
@@ -92,8 +126,9 @@ load_key(confirmation=False)
 # 下面继续原实验流程，无需修改调用代码
 ```
 
-如不使用 Key.json，也可在 PowerShell 中设置环境变量（占位示例，不要提交密钥）：
+如不使用 Key.json，也可在 PowerShell 或 Linux/macOS shell 中设置环境变量（占位示例，不要提交密钥）：
 
+PowerShell（Windows）：
 ```powershell
 # Chat via DeepSeek
 setx OAI_COMPAT_CHAT_BASE_URL https://api.deepseek.com/v1
@@ -111,6 +146,24 @@ setx OAI_COMPAT_TIMEOUT 60
 setx OAI_COMPAT_MAX_RETRIES 3
 ```
 
+Linux/macOS（bash/zsh，当前会话有效，建议写入 shell rc 文件以持久化）：
+```bash
+# Chat via DeepSeek
+export OAI_COMPAT_CHAT_BASE_URL=https://api.deepseek.com/v1
+export OAI_COMPAT_CHAT_API_KEY=<YOUR_DEEPSEEK_KEY>
+export OAI_COMPAT_CHAT_MODEL=deepseek-chat
+
+# Embeddings via SiliconFlow
+export OAI_COMPAT_EMBED_BASE_URL=https://api.siliconflow.cn/v1
+export OAI_COMPAT_EMBED_API_KEY=<YOUR_SILICONFLOW_KEY>
+export OAI_COMPAT_EMBED_MODEL=BAAI/bge-m3
+
+# Optional
+export OAI_COMPAT_STREAMING=true
+export OAI_COMPAT_TIMEOUT=60
+export OAI_COMPAT_MAX_RETRIES=3
+```
+
 ### Base URL 提醒
 
 - 默认聊天走 DeepSeek `https://api.deepseek.com/v1`；嵌入走硅基流动 `https://api.siliconflow.cn/v1`。
@@ -120,9 +173,16 @@ setx OAI_COMPAT_MAX_RETRIES 3
 
 在根目录激活虚拟环境并安装依赖后，执行：
 
+PowerShell（Windows）：
 ```powershell
 Set-Location "LLM-Engineer-Course"
 python examples\smoke_test.py
+```
+
+Linux/macOS（bash/zsh）：
+```bash
+cd LLM-Engineer-Course
+python examples/smoke_test.py
 ```
 
 该脚本将验证：
@@ -199,18 +259,18 @@ print(scorecard)
 
 12 篇 Notebook 构成由浅入深的学习旅程，相互衔接如下（01–07 已全部适配至 OpenAI 兼容 DeepSeek/SiliconFlow，原有报错与缺失功能已修复）：
 
-1. **00 Setting Up the Environment**：完成本地/云端环境配置、依赖安装与 DashScope Key 管理，为后续实验打下基础。
-2. **01 The LLM Architecture**：回顾 LLM 基础原理、推理流程与部署形态，明确工具链为何物。
-3. **02 Creating Basic LLM Applications**：基于 00 配好的环境，实现最小可用的问答/对话应用，验证 API 调用链路。
-4. **03 Bridging Knowledge with RAG**：在 02 的应用上增加文档检索与向量索引，实现依赖知识库的问答。
-5. **04 Prompt Engineering for Success**：继续使用同一应用场景，系统梳理提示词设计与调优技巧，与 02/03 的代码形成闭环。
-6. **05 Evaluating RAG Performance**：引入 Ragas 等评估方法，量化 03 中 RAG 流水线的效果，并为 06 的优化提供基线。
-7. **06 RAG Optimization Techniques**：在 05 的指标基础上，尝试检索召回、重排、缓存等优化手段，对 RAG 作进一步提升。
-8. **07 Building Agentic AI Applications**：将 RAG 能力扩展到多工具/多阶段 Agent，复用前面构建的任务与评估模块。
-9. **08 Improving LLM Performance Through Fine-tuning**：探索微调途径，将 02/03 的应用接入调优后的模型，与未调优版本对比。
-10. **09 Deploying & Serving Your LLM App**：基于前面完成的应用，讨论部署、监控与扩缩容策略，与 07/08 的成果结合。
-11. **10 Best Practices for Developing & Deploying LLM Apps**：总结端到端流程的工程实践，包括团队协作、CI/CD、指标治理。
-12. **11 Building a Secure, Resilient AI Assistant**：在 09 的部署方案之上，强化安全、防护与高可用设计，形成全流程闭环。
+- **00 Setting Up the Environment**：完成本地/云端环境配置、依赖安装与 DashScope Key 管理，为后续实验打下基础。
+- **01 The LLM Architecture**：回顾 LLM 基础原理、推理流程与部署形态，明确工具链为何物。
+- **02 Creating Basic LLM Applications**：基于 00 配好的环境，实现最小可用的问答/对话应用，验证 API 调用链路。
+- **03 Bridging Knowledge with RAG**：在 02 的应用上增加文档检索与向量索引，实现依赖知识库的问答。
+- **04 Prompt Engineering for Success**：继续使用同一应用场景，系统梳理提示词设计与调优技巧，与 02/03 的代码形成闭环。
+- **05 Evaluating RAG Performance**：引入 Ragas 等评估方法，量化 03 中 RAG 流水线的效果，并为 06 的优化提供基线。
+- **06 RAG Optimization Techniques**：在 05 的指标基础上，尝试检索召回、重排、缓存等优化手段，对 RAG 作进一步提升。
+- **07 Building Agentic AI Applications**：将 RAG 能力扩展到多工具/多阶段 Agent，复用前面构建的任务与评估模块。
+- （可选）**08 Improving LLM Performance Through Fine-tuning**：探索微调途径，将 02/03 的应用接入调优后的模型，与未调优版本对比。
+- （可选）**09 Deploying & Serving Your LLM App**：基于前面完成的应用，讨论部署、监控与扩缩容策略，与 07/08 的成果结合。
+- **10 Best Practices for Developing & Deploying LLM Apps**：总结端到端流程的工程实践，包括团队协作、CI/CD、指标治理。
+- **11 Building a Secure, Resilient AI Assistant**：在 09 的部署方案之上，强化安全、防护与高可用设计，形成全流程闭环。
 
 整体来看，00–02 关注基础搭建，03–06 聚焦 RAG 构建与评估，07–09 延伸至 Agent 与上线阶段，10–11 则将工程规范与安全韧性纳入体系，确保学生能够贯通从原型到生产的完整链路。
 
